@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+
+venv/
+.env
+
+uploads/
+outputs/
+
+*.zip
+*.shp
+*.dbf
+*.shx
+*.prj
+*.cpg
+
+node_modules/

@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+<meta charset="UTF-8">
+<title>App9 Map Digitizer</title>
+
+<style>
+
+body{
+    font-family:Arial;
+    padding:20px;
+}
+
+canvas{
+    border:1px solid black;
+    margin-top:10px;
+    cursor:crosshair;
+}
+
+.classItem{
+    border:1px solid #ccc;
+    padding:8px;
+    margin:5px 0;
+}
+
+.active{
+    background:#dff0ff;
+}
+
+button{
+    margin:4px;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h2>App9 Map Digitizer</h2>
+
+<label>Project Name</label>
+
+<input
+type="text"
+id="projectName"
+value="MyProject">
+
+<br><br>
+
+<input
+type="file"
+id="imageUpload">
+
+<hr>
+
+<h3>Add Class</h3>
+
+<input
+type="text"
+id="className"
+placeholder="Class Name">
+
+<select id="vectorType">
+
+<option value="point">
+Point
+</option>
+
+<option value="line">
+Line
+</option>
+
+<option value="polygon">
+Polygon
+</option>
+
+<option value="ignore">
+Ignore (Text / Labels)
+</option>
+
+</select>
+
+<button id="addClassBtn">
+Add Class
+</button>
+
+<hr>
+
+<h3>Classes</h3>
+
+<div id="classList"></div>
+
+<hr>
+
+<h3>Map</h3>
+
+<canvas id="mapCanvas"></canvas>
+
+<hr>
+
+<button id="processBtn">
+Process Map
+</button>
+
+<script>
+
+const upload =
+document.getElementById("imageUpload");
+
+const canvas =
+document.getElementById("mapCanvas");
+
+const ctx =
+canvas.getContext("2d");
+
+const classList =
+document.getElementById("classList");
+
+let classes = [];
+
+let activeClass = null;
+
+let currentImage = null;
+
+
+// =====================
+// ADD CLASS
+// =====================
+
+document
+.getElementById("addClassBtn")
+.onclick = () => {
+
+    const name =
+    document
+    .getElementById("className")
+    .value
+    .trim();
+
+    const vectorType =
+    document
+    .getElementById("vectorType")
+    .value;
+
+    if(!name){
+        alert("Enter class name");
+        return;
+    }
+
+    classes.push({
+
+        name:name,
+
+        vectorType:vectorType,
+
+        samples:[]
+    });
+
+    renderClasses();
+
+    document
+    .getElementById("className")
+    .value="";
+};
+
+
+// =====================
+// RENDER CLASS LIST
+// =====================
+
+function renderClasses(){
+
+    classList.innerHTML="";
+
+    classes.forEach((c,index)=>{
+
+        const div =
+        document.createElement("div");
+
+        div.className =
+        "classItem";
+
+        if(activeClass===index){
+
+            div.classList.add(
+                "active"
+            );
+        }
+
+        div.innerHTML =
+
+        `<b>${c.name}</b>
+        (${c.vectorType})
+        <br>
+        Samples:
+        ${c.samples.length}`;
+
+        div.onclick = () => {
+
+            activeClass=index;
+
+            renderClasses();
+        };
+
+        classList.appendChild(div);
+    });
+}
+
+
+// =====================
+// IMAGE LOAD
+// =====================
+
+upload.addEventListener(
+"change",
+e=>{
+
+    const file =
+    e.target.files[0];
+
+    if(!file) return;
+
+    const img =
+    new Image();
+
+    img.onload = ()=>{
+
+        canvas.width =
+        img.width;
+
+        canvas.height =
+        img.height;
+
+        ctx.drawImage(
+            img,
+            0,
+            0
+        );
+
+        currentImage = img;
+    };
+
+    img.src =
+    URL.createObjectURL(file);
+});
+
+
+// =====================
+// SAMPLE COLLECTION
+// =====================
+
+canvas.addEventListener(
+"click",
+e=>{
+
+    if(activeClass===null){
+
+        alert(
+        "Select a class first"
+        );
+
+        return;
+    }
+
+    const rect =
+    canvas.getBoundingClientRect();
+
+    const x =
+    Math.floor(
+    e.clientX -
+    rect.left
+    );
+
+    const y =
+    Math.floor(
+    e.clientY -
+    rect.top
+    );
+
+    const pixel =
+    ctx.getImageData(
+        x,
+        y,
+        1,
+        1
+    ).data;
+
+    const rgb = [
+
+        pixel[0],
+
+        pixel[1],
+
+        pixel[2]
+    ];
+
+    classes[
+    activeClass
+    ]
+    .samples
+    .push(rgb);
+
+    ctx.beginPath();
+
+    ctx.arc(
+        x,
+        y,
+        4,
+        0,
+        Math.PI*2
+    );
+
+    ctx.stroke();
+
+    renderClasses();
+
+    console.log(
+        classes
+    );
+});
+
+
+// =====================
+// PROCESS
+// =====================
+
+document
+.getElementById(
+"processBtn"
+)
+.onclick =
+async ()=>{
+
+    if(!upload.files[0]){
+
+        alert(
+        "Upload image"
+        );
+
+        return;
+    }
+
+    const fd =
+    new FormData();
+
+    fd.append(
+        "image",
+        upload.files[0]
+    );
+
+    fd.append(
+        "projectName",
+        document
+        .getElementById(
+        "projectName"
+        ).value
+    );
+
+    fd.append(
+        "classes",
+        JSON.stringify(
+            classes
+        )
+    );
+
+    const response =
+    await fetch(
+        "http://127.0.0.1:5000/process-map",
+        {
+            method:"POST",
+            body:fd
+        }
+    );
+
+    const blob =
+    await response.blob();
+
+    const a =
+    document
+    .createElement("a");
+
+    a.href =
+    URL.createObjectURL(
+        blob
+    );
+
+    a.download =
+    "outputs.zip";
+
+    a.click();
+};
+
+</script>
+
+</body>
+</html>
